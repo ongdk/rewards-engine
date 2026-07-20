@@ -5,6 +5,7 @@ import {
   activityEvents,
   ledgerEntries,
   partnerUserMaps,
+  redemptions,
   rewards,
   users,
 } from "./db/schema.js";
@@ -52,6 +53,25 @@ const DEMO_REWARDS = [
     description: "Partner credit toward Uber rides (mock).",
     costPoints: 500,
   },
+] as const;
+
+/**
+ * Redemptions spread through the year per demo user. Mostly cheap coffee
+ * vouchers, with occasional partner credits and a rare gift card.
+ */
+const DEMO_REDEMPTION_PLANS = [
+  { rewardName: "Starbucks Coffee Voucher", quantity: 1 },
+  { rewardName: "Starbucks Coffee Voucher", quantity: 2 },
+  { rewardName: "Uber $5 Ride Credit", quantity: 1 },
+  { rewardName: "Starbucks Coffee Voucher", quantity: 1 },
+  { rewardName: "Trip.com $10 Travel Credit", quantity: 1 },
+  { rewardName: "Starbucks Coffee Voucher", quantity: 1 },
+  { rewardName: "Uber $5 Ride Credit", quantity: 1 },
+  { rewardName: "Starbucks $10 Gift Card", quantity: 1 },
+  { rewardName: "Starbucks Coffee Voucher", quantity: 3 },
+  { rewardName: "Trip.com $10 Travel Credit", quantity: 1 },
+  { rewardName: "Starbucks Coffee Voucher", quantity: 1 },
+  { rewardName: "Uber $5 Ride Credit", quantity: 2 },
 ] as const;
 
 const PARTNERS: PartnerId[] = ["trip-com", "uber"];
@@ -235,18 +255,92 @@ async function seedActivitiesForUser(
   return inserted;
 }
 
+async function userRedemptionCount(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(redemptions)
+    .where(eq(redemptions.userId, userId));
+  return Number(row?.value ?? 0);
+}
+
+async function seedRedemptionsForUser(
+  user: { id: string; name: string },
+  catalog: { id: string; name: string; costPoints: number }[],
+): Promise<number> {
+  const existing = await userRedemptionCount(user.id);
+  if (existing > 0) {
+    return 0;
+  }
+
+  const byName = new Map(catalog.map((reward) => [reward.name, reward]));
+  let inserted = 0;
+
+  for (let i = 0; i < DEMO_REDEMPTION_PLANS.length; i++) {
+    const plan = DEMO_REDEMPTION_PLANS[i]!;
+    const reward = byName.get(plan.rewardName);
+    if (!reward) {
+      throw new Error(`Seed reward missing: ${plan.rewardName}`);
+    }
+
+    const pointsSpent = reward.costPoints * plan.quantity;
+    // Interleave with activity history (skip the very start of the year)
+    const activityIndex = Math.floor(
+      ((i + 1) / (DEMO_REDEMPTION_PLANS.length + 1)) * ACTIVITIES_PER_USER,
+    );
+    const createdAt = timestampInLastYear(activityIndex, ACTIVITIES_PER_USER);
+
+    const [redemption] = await db
+      .insert(redemptions)
+      .values({
+        userId: user.id,
+        rewardId: reward.id,
+        quantity: plan.quantity,
+        pointsSpent,
+        createdAt,
+      })
+      .returning({ id: redemptions.id });
+
+    if (!redemption) {
+      throw new Error(`Failed to seed redemption for ${user.name}`);
+    }
+
+    await db.insert(ledgerEntries).values({
+      userId: user.id,
+      type: "DEBIT",
+      points: pointsSpent,
+      reason: "REDEMPTION",
+      redemptionId: redemption.id,
+      createdAt,
+    });
+
+    inserted += 1;
+  }
+
+  return inserted;
+}
+
 /**
- * Seed demo users, partner maps, reward catalog, and ~500 activity/ledger
- * rows per user spanning the last year. Safe to re-run.
+ * Seed demo users, partner maps, reward catalog, ~500 activity/ledger credits
+ * per user, and a year of redemption debits. Safe to re-run.
  */
 export async function seed(): Promise<void> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   const rewardsSeeded = await ensureRewards();
 
+  const catalog = await db
+    .select({
+      id: rewards.id,
+      name: rewards.name,
+      costPoints: rewards.costPoints,
+    })
+    .from(rewards)
+    .orderBy(rewards.costPoints);
+
   const seededUsers: { id: string; name: string }[] = [];
   const partnerMapLabels: string[] = [];
   let activitiesSeeded = 0;
+  let redemptionsSeeded = 0;
 
   for (const demo of DEMO_USERS) {
     const user = await ensureUser(demo.name, passwordHash);
@@ -260,23 +354,18 @@ export async function seed(): Promise<void> {
     );
 
     activitiesSeeded += await seedActivitiesForUser(user, demo);
+    redemptionsSeeded += await seedRedemptionsForUser(user, catalog);
   }
-
-  const catalog = await db
-    .select({
-      name: rewards.name,
-      costPoints: rewards.costPoints,
-    })
-    .from(rewards)
-    .orderBy(rewards.costPoints);
 
   console.log("Seed complete:", {
     users: seededUsers.map((u) => ({ name: u.name, id: u.id })),
     partnerMaps: partnerMapLabels,
     rewardsSeeded,
-    rewards: catalog,
+    rewards: catalog.map(({ name, costPoints }) => ({ name, costPoints })),
     activitiesSeeded,
     activitiesPerUser: ACTIVITIES_PER_USER,
+    redemptionsSeeded,
+    redemptionsPerUser: DEMO_REDEMPTION_PLANS.length,
     demoPassword: DEMO_PASSWORD,
   });
 }

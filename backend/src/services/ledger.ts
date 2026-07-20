@@ -10,6 +10,7 @@ import {
 import type { z } from "../lib/zod.js";
 import {
   balanceResponseSchema,
+  canonicalActivityPayloadSchema,
   transactionSchema,
   transactionsResponseSchema,
 } from "../openapi/models.js";
@@ -17,29 +18,40 @@ import {
 type BalanceResponse = z.infer<typeof balanceResponseSchema>;
 type Transaction = z.infer<typeof transactionSchema>;
 type TransactionsResponse = z.infer<typeof transactionsResponseSchema>;
+type CanonicalActivityPayload = z.infer<typeof canonicalActivityPayloadSchema>;
 
-function describeTransaction(row: {
-  type: "CREDIT" | "DEBIT";
-  reason: "ACTIVITY" | "REDEMPTION" | "ADJUSTMENT";
-  partnerId: string | null;
-  activityType: string | null;
-  rewardName: string | null;
-  quantity: number | null;
-}): string {
-  if (row.reason === "ACTIVITY") {
-    const partner = row.partnerId ?? "partner";
-    const activity = row.activityType ?? "activity";
-    return `${partner} ${activity}`;
-  }
-  if (row.reason === "REDEMPTION") {
-    if (!row.rewardName) return "Reward redemption";
-    const qty = row.quantity ?? 1;
-    return qty > 1
-      ? `Redeemed: ${row.rewardName} × ${qty}`
-      : `Redeemed: ${row.rewardName}`;
-  }
-  return "Adjustment";
-}
+/** One-level nested selects (drizzle); reward is joined as a sibling then attached under redemption. */
+const transactionSelect = {
+  id: ledgerEntries.id,
+  type: ledgerEntries.type,
+  points: ledgerEntries.points,
+  reason: ledgerEntries.reason,
+  activityEventId: ledgerEntries.activityEventId,
+  redemptionId: ledgerEntries.redemptionId,
+  createdAt: ledgerEntries.createdAt,
+  activityEvent: {
+    id: activityEvents.id,
+    partnerId: activityEvents.partnerId,
+    idempotencyKey: activityEvents.idempotencyKey,
+    activityType: activityEvents.activityType,
+    pointsAwarded: activityEvents.pointsAwarded,
+    occurredAt: activityEvents.occurredAt,
+    canonicalPayload: activityEvents.canonicalPayload,
+  },
+  redemption: {
+    id: redemptions.id,
+    rewardId: redemptions.rewardId,
+    quantity: redemptions.quantity,
+    pointsSpent: redemptions.pointsSpent,
+    createdAt: redemptions.createdAt,
+  },
+  reward: {
+    id: rewards.id,
+    name: rewards.name,
+    description: rewards.description,
+    costPoints: rewards.costPoints,
+  },
+};
 
 /** Balance = Σ credits − Σ debits. Works with `db` or a transaction. */
 export async function sumBalance(
@@ -78,24 +90,9 @@ export async function getTransactions(
   const { limit, offset } = options;
 
   const rows = await db
-    .select({
-      id: ledgerEntries.id,
-      type: ledgerEntries.type,
-      points: ledgerEntries.points,
-      reason: ledgerEntries.reason,
-      createdAt: ledgerEntries.createdAt,
-      partnerId: activityEvents.partnerId,
-      activityType: activityEvents.activityType,
-      activityReferenceId: activityEvents.idempotencyKey,
-      redemptionId: redemptions.id,
-      rewardName: rewards.name,
-      quantity: redemptions.quantity,
-    })
+    .select(transactionSelect)
     .from(ledgerEntries)
-    .leftJoin(
-      activityEvents,
-      eq(ledgerEntries.activityEventId, activityEvents.id),
-    )
+    .leftJoin(activityEvents, eq(ledgerEntries.activityEventId, activityEvents.id))
     .leftJoin(redemptions, eq(ledgerEntries.redemptionId, redemptions.id))
     .leftJoin(rewards, eq(redemptions.rewardId, rewards.id))
     .where(eq(ledgerEntries.userId, userId))
@@ -103,23 +100,52 @@ export async function getTransactions(
     .limit(limit)
     .offset(offset);
 
-  const transactions: Transaction[] = rows.map((row) => ({
-    id: row.id,
-    type: row.type,
-    points: row.points,
-    reason: row.reason,
-    createdAt: row.createdAt,
-    partnerId: row.partnerId ?? null,
-    activityType: row.activityType ?? null,
-    referenceId:
-      row.activityReferenceId ??
-      (row.redemptionId != null ? String(row.redemptionId) : null),
-    description: describeTransaction(row),
-  }));
-
   return {
     userId,
-    transactions,
+    transactions: rows.map((row): Transaction => {
+      return {
+        id: row.id,
+        type: row.type,
+        points: row.points,
+        reason: row.reason,
+        activityEventId: row.activityEventId,
+        redemptionId: row.redemptionId,
+        createdAt: row.createdAt,
+        activityEvent:
+          row.activityEvent?.id != null
+            ? {
+                id: row.activityEvent.id,
+                partnerId: row.activityEvent.partnerId!,
+                idempotencyKey: row.activityEvent.idempotencyKey!,
+                activityType: row.activityEvent.activityType!,
+                pointsAwarded: row.activityEvent.pointsAwarded!,
+                occurredAt: row.activityEvent.occurredAt!,
+                // jsonb column is untyped at the driver; credits store CanonicalActivity
+                canonicalPayload: (row.activityEvent.canonicalPayload ??
+                  null) as CanonicalActivityPayload | null,
+              }
+            : null,
+        redemption:
+          row.redemption?.id != null
+            ? {
+                id: row.redemption.id,
+                rewardId: row.redemption.rewardId!,
+                quantity: row.redemption.quantity!,
+                pointsSpent: row.redemption.pointsSpent!,
+                createdAt: row.redemption.createdAt!,
+                reward:
+                  row.reward?.id != null
+                    ? {
+                        id: row.reward.id,
+                        name: row.reward.name!,
+                        description: row.reward.description,
+                        costPoints: row.reward.costPoints!,
+                      }
+                    : null,
+              }
+            : null,
+      };
+    }),
     limit,
     offset,
   };

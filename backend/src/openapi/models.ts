@@ -1,11 +1,42 @@
-import { activityEvents, ledgerEntries, partnerUserMaps, rewards, users } from '../db/schema.js';
+import {
+  activityEvents,
+  ledgerEntries,
+  partnerUserMaps,
+  redemptions,
+  rewards,
+  users,
+} from '../db/schema.js';
 import { createSelectSchema } from '../lib/drizzle-zod.js';
 import { z } from '../lib/zod.js';
 import { registry } from './registry.js';
 
 export const userSchema = registry.register('User', createSelectSchema(users).omit({ passwordHash: true }));
 
-export const activityEventSchema = registry.register('ActivityEvent', createSelectSchema(activityEvents));
+/** Stored shape of activity_events.canonical_payload (see adapters/types CanonicalActivity). */
+export const canonicalActivityPayloadSchema = registry.register(
+  'CanonicalActivityPayload',
+  z.object({
+    partnerId: z.enum(['trip-com', 'uber']),
+    idempotencyKey: z.string().min(1),
+    externalUserId: z.string().min(1),
+    activityType: z.enum(['signup', 'referral', 'purchase']),
+    occurredAt: z.iso.datetime(),
+    metadata: z.union([
+      z.object({
+        amountCents: z.number().int().nonnegative(),
+        currency: z.string().min(1),
+      }),
+      z.object({}),
+    ]),
+  }),
+);
+
+export const activityEventSchema = registry.register(
+  'ActivityEvent',
+  createSelectSchema(activityEvents).extend({
+    canonicalPayload: canonicalActivityPayloadSchema.nullable(),
+  }),
+);
 
 export const ledgerEntrySchema = registry.register('LedgerEntry', createSelectSchema(ledgerEntries));
 
@@ -88,19 +119,38 @@ export const balanceResponseSchema = registry.register(
   }),
 );
 
+/** Activity event fields exposed on transactions (DB shape, without userId/rawPayload). */
+export const transactionActivityEventSchema = registry.register(
+  'TransactionActivityEvent',
+  createSelectSchema(activityEvents)
+    .omit({
+      userId: true,
+      rawPayload: true,
+      createdAt: true,
+    })
+    .extend({
+      canonicalPayload: canonicalActivityPayloadSchema.nullable(),
+    }),
+);
+
+/** Redemption + nested reward (DB shape, without userId). */
+export const transactionRedemptionSchema = registry.register(
+  'TransactionRedemption',
+  createSelectSchema(redemptions)
+    .omit({ userId: true })
+    .extend({
+      reward: rewardSchema.nullable(),
+    }),
+);
+
 export const transactionSchema = registry.register(
   'Transaction',
-  z.object({
-    id: z.number().int(),
-    type: z.enum(['CREDIT', 'DEBIT']),
-    points: z.number().int(),
-    reason: z.enum(['ACTIVITY', 'REDEMPTION', 'ADJUSTMENT']),
-    createdAt: z.string(),
-    partnerId: z.string().nullable(),
-    activityType: z.string().nullable(),
-    referenceId: z.string().nullable(),
-    description: z.string(),
-  }),
+  createSelectSchema(ledgerEntries)
+    .omit({ userId: true })
+    .extend({
+      activityEvent: transactionActivityEventSchema.nullable(),
+      redemption: transactionRedemptionSchema.nullable(),
+    }),
 );
 
 export const transactionsResponseSchema = registry.register(

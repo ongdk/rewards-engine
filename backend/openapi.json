@@ -43,6 +43,71 @@
           "updatedAt"
         ]
       },
+      "CanonicalActivityPayload": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "enum": [
+              "trip-com",
+              "uber"
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "externalUserId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "activityType": {
+            "type": "string",
+            "enum": [
+              "signup",
+              "referral",
+              "purchase"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amountCents": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "amountCents",
+                  "currency"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {}
+              }
+            ]
+          }
+        },
+        "required": [
+          "partnerId",
+          "idempotencyKey",
+          "externalUserId",
+          "activityType",
+          "occurredAt",
+          "metadata"
+        ]
+      },
       "ActivityEvent": {
         "type": "object",
         "properties": {
@@ -101,30 +166,12 @@
             ]
           },
           "canonicalPayload": {
-            "anyOf": [
+            "allOf": [
               {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
+                "$ref": "#/components/schemas/CanonicalActivityPayload"
               },
               {
                 "nullable": true
-              },
-              {
-                "type": "object",
-                "additionalProperties": {
-                  "nullable": true
-                }
-              },
-              {
-                "type": "array",
-                "items": {
-                  "nullable": true
-                }
               }
             ]
           },
@@ -385,11 +432,104 @@
           "balance"
         ]
       },
+      "TransactionActivityEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "partnerId": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "pointsAwarded": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "canonicalPayload": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanonicalActivityPayload"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "partnerId",
+          "idempotencyKey",
+          "activityType",
+          "pointsAwarded",
+          "occurredAt",
+          "canonicalPayload"
+        ]
+      },
+      "TransactionRedemption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "rewardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "pointsSpent": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "reward": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reward"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rewardId",
+          "quantity",
+          "pointsSpent",
+          "createdAt",
+          "reward"
+        ]
+      },
       "Transaction": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
           },
           "type": {
             "type": "string",
@@ -399,7 +539,9 @@
             ]
           },
           "points": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
           },
           "reason": {
             "type": "string",
@@ -409,23 +551,40 @@
               "ADJUSTMENT"
             ]
           },
+          "activityEventId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "redemptionId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
           "createdAt": {
             "type": "string"
           },
-          "partnerId": {
-            "type": "string",
-            "nullable": true
+          "activityEvent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransactionActivityEvent"
+              },
+              {
+                "nullable": true
+              }
+            ]
           },
-          "activityType": {
-            "type": "string",
-            "nullable": true
-          },
-          "referenceId": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string"
+          "redemption": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransactionRedemption"
+              },
+              {
+                "nullable": true
+              }
+            ]
           }
         },
         "required": [
@@ -433,11 +592,11 @@
           "type",
           "points",
           "reason",
+          "activityEventId",
+          "redemptionId",
           "createdAt",
-          "partnerId",
-          "activityType",
-          "referenceId",
-          "description"
+          "activityEvent",
+          "redemption"
         ]
       },
       "TransactionsResponse": {
@@ -576,7 +735,6 @@
           "quantity": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100,
             "default": 1
           }
         },
