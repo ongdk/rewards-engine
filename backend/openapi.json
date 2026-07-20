@@ -1,0 +1,1274 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Rewards Engine API",
+    "version": "1.0.0",
+    "description": "Partner activity webhooks → canonical model → idempotent points ledger."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4001"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ActivityEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "partnerId": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "pointsAwarded": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "rawPayload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "nullable": true
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "nullable": true
+                }
+              }
+            ]
+          },
+          "canonicalPayload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "nullable": true
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "nullable": true
+                }
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "partnerId",
+          "idempotencyKey",
+          "userId",
+          "activityType",
+          "pointsAwarded",
+          "occurredAt",
+          "rawPayload",
+          "canonicalPayload",
+          "createdAt"
+        ]
+      },
+      "LedgerEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CREDIT",
+              "DEBIT"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "ACTIVITY",
+              "REDEMPTION",
+              "ADJUSTMENT"
+            ]
+          },
+          "activityEventId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "redemptionId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "type",
+          "points",
+          "reason",
+          "activityEventId",
+          "redemptionId",
+          "createdAt"
+        ]
+      },
+      "Reward": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "costPoints": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "costPoints"
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "PartnersListResponse": {
+        "type": "object",
+        "properties": {
+          "partners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "trip-com",
+              "uber"
+            ]
+          }
+        },
+        "required": [
+          "partners"
+        ]
+      },
+      "CreditedActivity": {
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "pointsAwarded": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "occurredAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "partnerId",
+          "idempotencyKey",
+          "userId",
+          "activityType",
+          "pointsAwarded",
+          "occurredAt"
+        ]
+      },
+      "CreditResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "credited",
+              "duplicate"
+            ]
+          },
+          "activity": {
+            "$ref": "#/components/schemas/CreditedActivity"
+          }
+        },
+        "required": [
+          "status",
+          "activity"
+        ]
+      },
+      "ActivityWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditResult"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "nullable": true
+          },
+          "partnerId": {
+            "type": "string"
+          },
+          "knownPartners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "token",
+          "user"
+        ]
+      },
+      "BalanceResponse": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "balance": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "userId",
+          "balance"
+        ]
+      },
+      "Transaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CREDIT",
+              "DEBIT"
+            ]
+          },
+          "points": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "ACTIVITY",
+              "REDEMPTION",
+              "ADJUSTMENT"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "activityType": {
+            "type": "string",
+            "nullable": true
+          },
+          "referenceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "points",
+          "reason",
+          "createdAt",
+          "partnerId",
+          "activityType",
+          "referenceId",
+          "description"
+        ]
+      },
+      "TransactionsResponse": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "userId",
+          "transactions",
+          "limit",
+          "offset"
+        ]
+      },
+      "RewardsListResponse": {
+        "type": "object",
+        "properties": {
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reward"
+            }
+          }
+        },
+        "required": [
+          "rewards"
+        ]
+      },
+      "RedeemResult": {
+        "type": "object",
+        "properties": {
+          "redemption": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rewardId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rewardName": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "pointsSpent": {
+                "type": "integer"
+              },
+              "balanceAfter": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "userId",
+              "rewardId",
+              "rewardName",
+              "quantity",
+              "pointsSpent",
+              "balanceAfter",
+              "createdAt"
+            ]
+          }
+        },
+        "required": [
+          "redemption"
+        ]
+      },
+      "SignupRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "name",
+          "password"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "password"
+        ]
+      },
+      "RedeemBody": {
+        "type": "object",
+        "properties": {
+          "rewardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 1
+          }
+        },
+        "required": [
+          "rewardId"
+        ]
+      },
+      "TripComActivityPayload": {
+        "type": "object",
+        "properties": {
+          "booking_ref": {
+            "type": "string",
+            "minLength": 1,
+            "example": "T12345678"
+          },
+          "member_code": {
+            "type": "string",
+            "minLength": 1,
+            "example": "TC-88231"
+          },
+          "event_code": {
+            "type": "string",
+            "minLength": 1,
+            "example": "HOTEL_BOOKING_CONFIRMED"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-07-20T03:00:00Z"
+          },
+          "booking": {
+            "type": "object",
+            "properties": {
+              "total_amount": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "example": 450
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1,
+                "example": "USD"
+              },
+              "nights": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "example": 3
+              }
+            },
+            "required": [
+              "total_amount",
+              "currency"
+            ]
+          }
+        },
+        "required": [
+          "booking_ref",
+          "member_code",
+          "event_code",
+          "timestamp",
+          "booking"
+        ]
+      },
+      "UberActivityPayload": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "evt_abc123"
+          },
+          "event_type": {
+            "type": "string",
+            "minLength": 1,
+            "example": "rides.trip_completed"
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 1721444400
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "rider_id": {
+                "type": "string",
+                "minLength": 1,
+                "example": "rider_789"
+              },
+              "fare": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 2550
+                  },
+                  "currency_code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "example": "USD"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "currency_code"
+                ]
+              }
+            },
+            "required": [
+              "rider_id",
+              "fare"
+            ]
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "created",
+          "data"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/auth/signup": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign up a new user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Username already taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/balance": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get points balance",
+        "description": "Returns the authenticated user's balance (Σ credits − Σ debits). Requires Bearer JWT.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/transactions": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get transaction history",
+        "description": "Newest-first ledger history for the authenticated user. Activity credits include partner when available. Requires Bearer JWT.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rewards": {
+      "get": {
+        "tags": [
+          "Rewards"
+        ],
+        "summary": "List reward catalog",
+        "description": "Active redeemable rewards (Starbucks vouchers and partner credits). No auth required.",
+        "responses": {
+          "200": {
+            "description": "Reward catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardsListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/redemptions": {
+      "post": {
+        "tags": [
+          "Rewards"
+        ],
+        "summary": "Redeem a reward",
+        "description": "Debits points for a catalog reward when balance ≥ cost × quantity. Concurrent redeems are serialized per user. Requires Bearer JWT.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Redemption completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeemResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Reward not found or inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Insufficient balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/partners": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "List registered partner adapters",
+        "responses": {
+          "200": {
+            "description": "Partner ids with activity webhook adapters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnersListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/partners/{partnerId}/activity": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Ingest partner activity",
+        "description": "Single ingestion endpoint — routes by `partnerId` to the matching adapter, which normalizes the payload into canonical activities. Idempotent on `(partnerId, idempotencyKey)`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "trip-com",
+                "uber"
+              ],
+              "example": "trip-com",
+              "description": "Partner identifier (`trip-com`, `uber`)"
+            },
+            "required": true,
+            "description": "Partner identifier (`trip-com`, `uber`)",
+            "name": "partnerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TripComActivityPayload"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UberActivityPayload"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate — no new credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityWebhookResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "At least one activity credited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityWebhookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or adapter parse error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown partner or unmapped external user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown activity type or zero points",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/partners/trip-com/activity": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Ingest Trip.com activity",
+        "description": "Trip.com hotel/flight booking webhooks. Resolves `member_code` via `partner_user_maps`. Idempotent on `(partnerId, idempotencyKey)`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripComActivityPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate — no new credit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityWebhookResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Activity credited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityWebhookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid Trip.com payload or unknown event code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No user mapped for external id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown activity type or zero points",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/partners/uber/activity": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Ingest Uber activity",
+        "description": "Uber ride/eats completion webhooks. Resolves `data.rider_id` via `partner_user_maps`. Idempotent on `(partnerId, idempotencyKey)`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UberActivityPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate — no new credit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityWebhookResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Activity credited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityWebhookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid Uber payload or unknown event type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No user mapped for external id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown activity type or zero points",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
