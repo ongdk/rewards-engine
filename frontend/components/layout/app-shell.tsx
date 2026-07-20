@@ -49,15 +49,6 @@ export function AppShell({ children, variant = "app" }: AppShellProps) {
               >
                 Redeem
               </Link>
-              <Link
-                href="/dev/webhooks"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  pathname.startsWith("/dev") && "bg-muted text-foreground",
-                )}
-              >
-                Dev
-              </Link>
               {user ? (
                 <span className="ml-1 hidden text-sm text-muted-foreground sm:inline">{user.name}</span>
               ) : null}

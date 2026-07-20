@@ -121,14 +121,14 @@ export function WebhookTriggerContent() {
   const [memberCode, setMemberCode] = useState<string>(DEMO_USERS[0].tripCom);
   const [tripEventCode, setTripEventCode] =
     useState<(typeof TRIP_COM_EVENTS)[number]>("HOTEL_BOOKING_CONFIRMED");
-  const [tripAmount, setTripAmount] = useState("450");
-  const [nights, setNights] = useState("3");
+  const [tripAmount, setTripAmount] = useState("1200");
+  const [nights, setNights] = useState("2");
 
   const [eventId, setEventId] = useState(newEventId);
   const [riderId, setRiderId] = useState<string>(DEMO_USERS[0].uber);
   const [uberEventType, setUberEventType] =
     useState<(typeof UBER_EVENTS)[number]>("rides.trip_completed");
-  const [uberFareDollars, setUberFareDollars] = useState("25.50");
+  const [uberFareHkd, setUberFareHkd] = useState("85.00");
 
   const isPending = tripComMutation.isPending || uberMutation.isPending;
 
@@ -163,7 +163,7 @@ export function WebhookTriggerContent() {
         timestamp: new Date().toISOString(),
         booking: {
           total_amount: totalAmount,
-          currency: "USD",
+          currency: "HKD",
           ...(Number.isFinite(nightsValue) && nightsValue > 0
             ? { nights: Math.floor(nightsValue) }
             : {}),
@@ -193,8 +193,8 @@ export function WebhookTriggerContent() {
     setErrorMessage(null);
     setLastResponse(null);
 
-    const dollars = Number(uberFareDollars);
-    if (!Number.isFinite(dollars) || dollars < 0) {
+    const hkd = Number(uberFareHkd);
+    if (!Number.isFinite(hkd) || hkd < 0) {
       setErrorMessage("Fare amount must be a non-negative number.");
       return;
     }
@@ -207,8 +207,8 @@ export function WebhookTriggerContent() {
         data: {
           rider_id: riderId,
           fare: {
-            amount: Math.round(dollars * 100),
-            currency_code: "USD",
+            amount: Math.round(hkd * 100),
+            currency_code: "HKD",
           },
         },
       });
@@ -353,7 +353,7 @@ export function WebhookTriggerContent() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="trip_amount">Amount (USD)</Label>
+                  <Label htmlFor="trip_amount">Amount (HKD)</Label>
                   <Input
                     id="trip_amount"
                     type="number"
@@ -446,18 +446,18 @@ export function WebhookTriggerContent() {
                 </select>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="uber_fare">Fare (USD)</Label>
+                <Label htmlFor="uber_fare">Fare (HKD)</Label>
                 <Input
                   id="uber_fare"
                   type="number"
                   min={0}
                   step="0.01"
-                  value={uberFareDollars}
-                  onChange={(e) => setUberFareDollars(e.target.value)}
+                  value={uberFareHkd}
+                  onChange={(e) => setUberFareHkd(e.target.value)}
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Sent as cents to the API (e.g. 25.50 → 2550).
+                  Sent as cents to the API (e.g. 85.00 → 8500). ~1 pt per HKD.
                 </p>
               </div>
               {errorMessage ? (

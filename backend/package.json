@@ -9,11 +9,12 @@
     "start": "tsx src/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx src/scripts/run-seed.ts",
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.drizzle.json",
     "test": "jest",
-    "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down",
+    "docker:up": "docker compose -f ../docker-compose.yml up --build",
+    "docker:down": "docker compose -f ../docker-compose.yml down",
     "openapi:export": "tsx src/scripts/export-openapi.ts"
   },
   "dependencies": {

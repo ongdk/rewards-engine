@@ -772,18 +772,18 @@
                 "type": "number",
                 "minimum": 0,
                 "exclusiveMinimum": true,
-                "example": 450
+                "example": 1200
               },
               "currency": {
                 "type": "string",
                 "minLength": 1,
-                "example": "USD"
+                "example": "HKD"
               },
               "nights": {
                 "type": "integer",
                 "minimum": 0,
                 "exclusiveMinimum": true,
-                "example": 3
+                "example": 2
               }
             },
             "required": [
@@ -833,12 +833,12 @@
                   "amount": {
                     "type": "integer",
                     "minimum": 0,
-                    "example": 2550
+                    "example": 8500
                   },
                   "currency_code": {
                     "type": "string",
                     "minLength": 1,
-                    "example": "USD"
+                    "example": "HKD"
                   }
                 },
                 "required": [

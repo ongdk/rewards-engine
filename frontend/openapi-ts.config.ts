@@ -1,7 +1,7 @@
 import { defineConfig } from "@hey-api/openapi-ts";
 
 export default defineConfig({
-  input: "./openapi.json",
+  input: "../backend/openapi.json",
   output: "lib/api",
   plugins: [
     "@hey-api/typescript",

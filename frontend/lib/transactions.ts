@@ -72,7 +72,7 @@ export function getPurchaseMeta(canonicalPayload: unknown): {
 
 export function formatMoneyCents(amountCents: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-HK", {
       style: "currency",
       currency,
     }).format(amountCents / 100);

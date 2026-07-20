@@ -1,34 +1,31 @@
-import type { ActivityType, CanonicalActivity, PartnerId } from "../adapters/types.js";
+import type { ActivityType, CanonicalActivity, PartnerId } from '../adapters/types.js';
 
 type PointsRule = {
   /** Flat points for this activity type. */
   base: number;
   /**
-   * For amount-based awards: 1 point per this many cents.
-   * e.g. 100 → +1 pt per $1; 50 → +2 pts per $1.
+   * For amount-based awards: 1 point per this many cents (HKD).
+   * 100 → +1 pt per HKD 1.
    */
   centsPerPoint?: number;
 };
 
-/** Per-partner scoring — partners earn at different rates. */
-const PARTNER_POINTS: Record<PartnerId, Partial<Record<ActivityType, PointsRule>>> =
-  {
-    "trip-com": {
-      signup: { base: 200 },
-      referral: { base: 100 },
-      // Travel bookings: higher base + 2 pts per $1
-      purchase: { base: 50, centsPerPoint: 50 },
-    },
-    uber: {
-      signup: { base: 50 },
-      referral: { base: 25 },
-      // Rides/eats: lower base + 1 pt per $1
-      purchase: { base: 5, centsPerPoint: 100 },
-    },
-  };
+/** Per-partner scoring — ~1 pt per HKD spent on purchases; partners differ on bonuses. */
+const PARTNER_POINTS: Record<PartnerId, Partial<Record<ActivityType, PointsRule>>> = {
+  'trip-com': {
+    signup: { base: 200 },
+    referral: { base: 100 },
+    purchase: { base: 0, centsPerPoint: 100 },
+  },
+  uber: {
+    signup: { base: 50 },
+    referral: { base: 25 },
+    purchase: { base: 0, centsPerPoint: 100 },
+  },
+};
 
 function amountCentsFrom(activity: CanonicalActivity): number {
-  if ("amountCents" in activity.metadata) {
+  if ('amountCents' in activity.metadata) {
     return activity.metadata.amountCents;
   }
   return 0;
@@ -42,9 +39,7 @@ export function calculatePoints(activity: CanonicalActivity): number {
   }
 
   if (rule.centsPerPoint != null && rule.centsPerPoint > 0) {
-    const amountBonus = Math.floor(
-      amountCentsFrom(activity) / rule.centsPerPoint,
-    );
+    const amountBonus = Math.floor(amountCentsFrom(activity) / rule.centsPerPoint);
     return rule.base + amountBonus;
   }
 

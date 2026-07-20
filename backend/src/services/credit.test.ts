@@ -10,8 +10,8 @@ import { creditPoints } from './credit.js';
 const EXTERNAL_USER_ID = 'rider_test_credit';
 const PARTNER_ID = 'uber';
 
-/** Points: uber purchase base 5 + floor(1000/100) = 15 */
-const POINTS = 15;
+/** Points: uber purchase floor(1000/100) = 10 (HKD 10 → 10 pts) */
+const POINTS = 10;
 
 const purchaseActivity = {
   partnerId: PARTNER_ID,
@@ -21,7 +21,7 @@ const purchaseActivity = {
   occurredAt: '2026-07-20T10:00:00.000Z',
   metadata: {
     amountCents: 1000,
-    currency: 'USD',
+    currency: 'HKD',
   },
 } satisfies CanonicalActivity;
 
